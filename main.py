@@ -1,37 +1,45 @@
 #!/usr/bin/env python3
-"""One Line, One Excuse: one funny sentence excusing another delay at a game studio.
+"""One Line, One Excuse — a game studio explains its latest delay in one breath.
 
-Writes the line to /output/entry.txt, exactly as the judge reads it.
-Python 3 standard library only, deterministic: the same bytes on every run.
-Usage: python3 main.py [output_path]   (default: /output/entry.txt)
+The program keeps a single excuse sentence, runs it through every rule of
+the contest gate (1-200 characters, one line, one sentence, no double
+spaces), prints it, and saves it to /output/entry.txt so the judge reads
+exactly that text and nothing else.
 """
 
-import os
+from pathlib import Path
 import sys
 
-LINE = "We delayed the game again because the NPCs unionized, went on strike, and honestly, after reading their demands, management agrees with them."
+EXCUSE = "We delayed the game again because the NPCs unionized, went on strike, and honestly, after reading their demands, management agrees with them."
+
+DEFAULT_OUTPUT = "/output/entry.txt"
+
+
+def problems(text):
+    """Return a list of every gate rule the text breaks (empty means valid)."""
+    rules = [
+        (1 <= len(text) <= 200, "excuse is %d characters; the gate allows 1-200" % len(text)),
+        ("\n" not in text and "\r" not in text, "excuse must fit on one line"),
+        (text.count(".") == 1, "excuse must be a single sentence with one period"),
+        (text.endswith("."), "excuse must end with a period"),
+        ("  " not in text, "excuse must not contain a double space"),
+        (text == text.strip(), "excuse must not start or end with whitespace"),
+    ]
+    return [message for passed, message in rules if not passed]
 
 
 def main(argv):
-    # Gate check, from the kit rules: /output/entry.txt must be UTF-8
-    # text of 1 to 200 characters, not only whitespace, one sentence.
-    if not 1 <= len(LINE) <= 200:
-        raise ValueError("line must be 1-200 characters, got %d" % len(LINE))
-    if "\n" in LINE or "\r" in LINE:
-        raise ValueError("line must be a single line")
-    if LINE.count(".") != 1:
-        raise ValueError("line must be a single sentence")
-    if not LINE.endswith("."):
-        raise ValueError("line must end with a single period")
-    if "  " in LINE:
-        raise ValueError("line must not contain double spaces")
-    out_path = argv[1] if len(argv) > 1 else "/output/entry.txt"
-    parent = os.path.dirname(out_path)
-    if parent:
-        os.makedirs(parent, exist_ok=True)
-    with open(out_path, "wb") as f:
-        f.write(LINE.encode("utf-8"))
-    os.chmod(out_path, 0o644)
+    faults = problems(EXCUSE)
+    if faults:
+        for fault in faults:
+            print("invalid excuse: " + fault, file=sys.stderr)
+        return 1
+    destination = Path(argv[1]) if len(argv) > 1 else Path(DEFAULT_OUTPUT)
+    if destination.parent != Path("."):
+        destination.parent.mkdir(parents=True, exist_ok=True)
+    destination.write_bytes(EXCUSE.encode("utf-8"))
+    destination.chmod(0o644)
+    print(EXCUSE)
     return 0
 
 
